@@ -14,11 +14,18 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "discord.js": "^14.28.1"
+    "better-sqlite3": "^13.2.0",
+    "discord.js": "^14.28.1",
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.2.0": true
   }
 }
