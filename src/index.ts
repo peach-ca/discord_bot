@@ -1,61 +1,36 @@
-import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
+import { Client, Events, GatewayIntentBits } from "discord.js";
+import { createDb } from "./db/client.js";
+import { registry } from "./discord/registry.js";
+import { routeInteraction } from "./discord/router.js";
+import type { AppContext } from "./discord/types.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
-const guildId = process.env.DISCORD_GUILD_ID?.trim();
-
 if (!token) {
-  console.error('.env に DISCORD_TOKEN を設定してください。');
+  console.error(".env に DISCORD_TOKEN を設定してください。");
   process.exit(1);
 }
 
-if (!guildId || !/^\d{17,20}$/.test(guildId)) {
-  console.error('.env に DISCORD_GUILD_ID（テスト用サーバーの数字のID）を設定してください。');
-  process.exit(1);
-}
+const ctx: AppContext = {
+  db: createDb(process.env.DATABASE_PATH?.trim() || "data.db"),
+  now: () => Math.floor(Date.now() / 1000),
+};
 
-// Discordに接続するBotを用意します。
-const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+
+client.once(Events.ClientReady, (bot) => {
+  console.log(`${bot.user.tag} がオンラインになりました`);
 });
 
-// 接続できたときに実行されます。
-client.once(Events.ClientReady, async (bot) => {
-  console.log(`${bot.user.tag} がオンラインになりました！`);
-
-  try {
-    // このサーバーだけに登録。同名コマンドは更新し、他のコマンドは消しません。
-    await bot.application.commands.create({
-      name: 'ping',
-      description: 'Botが動いているか確認します',
-    }, guildId);
-    console.log('/ping を登録しました。Discordで試してください。');
-  } catch {
-    console.error('コマンドを登録できませんでした。サーバーIDとBotの参加先を確認してください。');
-  }
+client.on(Events.InteractionCreate, (interaction) => {
+  void routeInteraction(interaction, ctx, registry);
 });
 
-// スラッシュコマンドを受け取ったときの処理です。
-client.on(Events.InteractionCreate, async (interaction) => {
-  if (!interaction.isChatInputCommand()) return;
-  if (interaction.guildId !== guildId || interaction.commandName !== 'ping') return;
-
-  try {
-    await interaction.reply({
-      content: 'Pong! Botは動いています！',
-      flags: MessageFlags.Ephemeral, // 実行した本人だけに表示します。
-    });
-  } catch {
-    console.error('返信に失敗しました。通信環境とBotの重複起動を確認してください。');
-  }
+client.on(Events.Error, (err) => {
+  console.error("Discord との接続でエラーが発生しました。", err);
 });
 
-// .envに保存したトークンで接続します。
-client.on(Events.Error, () => {
-  console.error('Discordとの接続でエラーが発生しました。');
-});
-
-client.login(token).catch(() => {
-  console.error('接続に失敗しました。トークンと通信環境を確認してください。');
+client.login(token).catch((err) => {
+  console.error("接続に失敗しました。トークンと通信環境を確認してください。", err);
   client.destroy();
   process.exitCode = 1;
 });
